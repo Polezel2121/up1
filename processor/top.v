@@ -5,7 +5,7 @@ module up_tb;
   
   uP proc(clock, reset, data, we, address, pc, ir);
 //  mem #("fibo.hex") ram(clock, we, address, data); 
-  mem #("fibo.bin") ram(clock, we, address, data); 
+  mem #("animacao.bin") ram(clock, we, address, data);
   
   initial
     begin

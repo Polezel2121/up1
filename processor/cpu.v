@@ -7,6 +7,7 @@ module uP(
   parameter FETCH = 0, DECODE = 1, EXECUTE = 2;
   reg [1:0] state, nextstate;
   reg [7:0] acc;
+  reg [7:0] vaddr;
 
   initial begin
     $display("time acc  pc  ir mar mbr we");
@@ -17,6 +18,7 @@ module uP(
   begin
     if (reset) begin
       pc = 'b0;
+      vaddr <= 8'b10000000;
       state <= FETCH;
     end
     else begin
@@ -28,18 +30,39 @@ module uP(
       end
       DECODE: begin
         ir = mbr;
-        mar <= {4'b1111, ir[3:0]};
+        if (ir[7:5] == 3'b000) // Se for LDV ou STVI
+          mar <= vaddr; // Use o ponteiro de vídeo 
+        else // Senão (LOAD, STORE, ADD, SUB)
+         mar <= {4'b1111, ir[3:0]}; // Use o endereço de dados
       end
       EXECUTE: begin
-        if (ir[7] == 1'b1)           // jump
-          pc <= {1'b0, ir[6:0]};
-        else if (ir[7:4] == 4'b0100) // indirect load 
+        if (ir[7] == 1'b1)       // JNZ (Jump) 
+         pc <= {1'b0, ir[6:0]};
+
+        else if (ir[7:4] == 4'b0000) // LDV (Load Video)
+          acc <= mbr; // Mesmo que LOAD
+
+        else if (ir[7:4] == 4'b0001) // STVI (Store Video Incr)
+        begin
+          we <= 1'b1; // Salva o ACC na memória 
+          vaddr <= vaddr + 1; // Incrementa o ponteiro de vídeo 
+          if(vaddr > 207) // Se for o fim do framebuffer
+            vaddr <= 8'b10000000; // ...volta para 128 
+        end
+
+        else if (ir[7:4] == 4'b0100) // LOAD 
           acc <= mbr;
-        else if (ir[7:4] == 4'b0101) // add acc + data
+
+        else if (ir[7:4] == 4'b0101) // ADD 
           acc <= acc + mbr;
-        else if (ir[7:4] == 4'b0011) // store
+
+        else if (ir[7:4] == 4'b0110) // SUB (Subtract) <--- NOVA
+          acc <= acc - mbr; // A operação de subtração
+
+        else if (ir[7:4] == 4'b0011) // STORE
           we <= 1'b1;
       end
+
       endcase  
       state <= nextstate;                  
     end
